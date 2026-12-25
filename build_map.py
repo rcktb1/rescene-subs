@@ -6,11 +6,10 @@ import subprocess
 CHANNEL_URLS = [
     "https://www.youtube.com/@PandanimRS/videos",
     "https://www.youtube.com/@PandanimRS/shorts",
-    "https://www.youtube.com/@PandanimRS/streams",
 ]
 
 YT_REGEX = re.compile(
-    r"(?:youtube\.com/(?:watch\?v=|shorts/)|youtu\.be/)([a-zA-Z0-9_-]{11})"
+    r"(?:(?:www\.|m\.)?youtube(?:-nocookie)?\.com/(?:watch\?(?:[^&\s]+&)*v=|shorts/|live/|embed/)|youtu\.be/)([a-zA-Z0-9_-]{11})"
 )
 
 print("Running build_map.py (v2 defensive parse)...", flush=True)
@@ -48,10 +47,19 @@ for url in CHANNEL_URLS:
             raw_desc = data.get("description")
             description = raw_desc if isinstance(raw_desc, str) else ""
 
-            for orig_id in YT_REGEX.findall(description):
-                if orig_id != pandanim_id and orig_id not in sub_map:
-                    sub_map[orig_id] = pandanim_id
-                    print(f"  [New] {orig_id} -> {pandanim_id}", flush=True)
+            matched_ids = set(YT_REGEX.findall(description))
+            if not matched_ids and ("youtube" in description.lower() or "youtu.be" in description.lower()):
+                print(f"  [Regex-miss] {pandanim_id} had a YouTube link that did not match", flush=True)
+
+            for orig_id in matched_ids:
+                if orig_id == pandanim_id:
+                    continue
+                if orig_id in sub_map:
+                    print(f"  [Skip-exists] {orig_id} -> {sub_map[orig_id]} (seen on {pandanim_id})", flush=True)
+                    continue
+                sub_map[orig_id] = pandanim_id
+                print(f"  [New] {orig_id} -> {pandanim_id}", flush=True)
+                
         except (json.JSONDecodeError, TypeError):
             continue
 
